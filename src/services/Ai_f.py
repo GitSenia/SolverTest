@@ -1,11 +1,14 @@
-from groq import Groq
+from openai import OpenAI
 from dotenv import load_dotenv
 import os
-import re
+
 load_dotenv()
 
-
-client = Groq(api_key=os.getenv("API_KEY"))
+client = OpenAI(
+    api_key=os.getenv("API_KEY"),
+    base_url="https://openrouter.ai/api/v1",
+)
+MODEL = os.getenv("MODEL")
 
 
 def solve_question(question: str, answers: list[str]) -> str:
@@ -22,13 +25,11 @@ def solve_question(question: str, answers: list[str]) -> str:
         prompt += f"{i}. {ans}\n"
 
     completion = client.chat.completions.create(
-        model="openai/gpt-oss-120b",
+        model=MODEL,
         messages=[{"role": "user", "content": prompt}],
-        temperature=0,           # точный ответ
-        max_completion_tokens=1024,
+        temperature=0,
+        max_tokens=1024,
         top_p=0.7,
-        reasoning_effort="medium",
-        stream=False,            # выключаем стрим — нам нужен результат сразу
     )
 
     return completion.choices[0].message.content.strip()
@@ -45,13 +46,11 @@ def solve_question_text(question: str) -> str:
 
 
     completion = client.chat.completions.create(
-        model="openai/gpt-oss-120b",
+        model=MODEL,
         messages=[{"role": "user", "content": prompt}],
-        temperature=0,           # точный ответ
-        max_completion_tokens=1500,
+        temperature=0,
+        max_tokens=1500,
         top_p=0.7,
-        # reasoning_effort="medium",
-        stream=False,            # выключаем стрим — нам нужен результат сразу
     )
 
 

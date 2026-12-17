@@ -68,26 +68,6 @@ def test_find(user_name:str, password:str) ->Dict[Tuple[str, str], Dict[str, str
 
 
     return tests_for_curs_pars
-
-
-
-
-
-print(test_find("32850203","Shilov#Arseni5"))
-
-
-
-
-
-# for key,values in test_find("32850203","Shilov#Arseni5").items():
-#     name_for_subject = ""
-#     name_of_teacher=key.split()[-1]
-#     key=key.replace("(ДН)","").replace(name_of_teacher,"")
-#     if key.find("."):
-#         for i in key.split('.', 1)[0].split():
-#             name_for_subject += i[0].upper()
-#     print(name_of_teacher,name_for_subject,values)
-#
 #
 
 
