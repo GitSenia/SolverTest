@@ -34,7 +34,11 @@ def solv_radio(soup: BeautifulSoup, max_attempts=10):
 
     for attempt in range(1, max_attempts + 1):
         logging.debug(f"Попытка {attempt}")
-        result = solve_question(question, answers)
+        try:
+            result = solve_question(question, answers)
+        except Exception as error:
+            logging.debug(f"Попытка {attempt} не удалась: {error}")
+            continue
         logging.debug(result)
         if not result:
             continue
@@ -73,7 +77,11 @@ def solv_checkbox(soup: BeautifulSoup, max_attempts=10):
 
     for attempt in range(1, max_attempts + 1):
         logging.debug(f"Попытка {attempt}")
-        result = solve_question(question, answers)
+        try:
+            result = solve_question(question, answers)
+        except Exception as error:
+            logging.debug(f"Попытка {attempt} не удалась: {error}")
+            continue
         if not result:
             continue
 
@@ -102,9 +110,15 @@ def solv_text(soup: BeautifulSoup, max_attempts=5):
     logging.debug(question)
 
 
-    answer = solve_question_text(question)
+    try:
+        answer = solve_question_text(question)
+    except Exception as error:
+        logging.debug(f"Текстовый ответ не получен: {error}")
+        return None
     logging.debug(question)
     logging.debug(answer)
+    if not answer:
+        return None
 
     return answer
 

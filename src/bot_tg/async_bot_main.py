@@ -10,10 +10,10 @@ from aiogram.fsm.context import FSMContext
 import re
 
 from src.bot_tg import config as c
+from src.bot_tg.rules import is_admin, is_valid_login
 from src.tests.pars import submit_test
-from src.db.DB_f import user_info,insert_user,update_info
+from src.db.DB_f import user_info,insert_user,update_info,update_payment_by_nick,delete_user_by_nick,delete_user_by_login,list_users
 from src.services.find_test import test_find
-ADMIN_IDS = [945376146, 5778651984]
 bot=Bot(c.TOKEN_BOT)
 
 dp=Dispatcher()
@@ -31,7 +31,10 @@ class Test_find(StatesGroup):
     info_user=State()
 
 class Admin(StatesGroup):
-    username=State()
+    pay_login=State()
+    pay_nick=State()
+    delete_nick=State()
+    delete_login=State()
 
 
 
@@ -48,7 +51,11 @@ async def registration(message: Message,state: FSMContext):
 
 @dp.message(Form.user_name)
 async def get_username(message: Message,state: FSMContext):
-    await state.update_data(username=message.text)
+    login = (message.text or "").strip()
+    if not is_valid_login(login):
+        await bot.send_message(message.chat.id, "Логин должен состоять из 8 цифр. Введите логин ещё раз")
+        return
+    await state.update_data(username=login)
     await state.set_state(Form.password)
     await bot.send_message(message.chat.id, "введите пароль от сэо")
 
@@ -69,11 +76,9 @@ async def get_username(message: Message,state: FSMContext):
 @dp.message(Command("test"))
 async def test(message: Message):
 
-    btn1 = InlineKeyboardButton(text="СУБД", callback_data="option1")
-    btn2 = InlineKeyboardButton(text="САИО", callback_data="option2")
-    btn3 = InlineKeyboardButton(text="ОМО", callback_data="option3")
-    btn4 = InlineKeyboardButton(text="Апэц", callback_data="option4")
-    markup = InlineKeyboardMarkup(inline_keyboard=[[btn1,btn2,btn3,btn4]])
+    btn1 = InlineKeyboardButton(text="зачёт субд", callback_data="id287020")
+    btn2 = InlineKeyboardButton(text="контрольная субд", callback_data="id298405")
+    markup = InlineKeyboardMarkup(inline_keyboard=[[btn1], [btn2]])
     await bot.send_message(message.chat.id,text="Выберете тест",reply_markup=markup)
 
 
@@ -141,25 +146,150 @@ async def my_test(message: Message,state: FSMContext):
 
 
 
+def admin_keyboard():
+    buttons = [
+        [InlineKeyboardButton(text="права по логину", callback_data="admin_pay_login")],
+        [InlineKeyboardButton(text="права по нику", callback_data="admin_pay_nick")],
+        [InlineKeyboardButton(text="Удалить по нику", callback_data="admin_delete_nick")],
+        [InlineKeyboardButton(text="Удалить по логину", callback_data="admin_delete_login")],
+        [InlineKeyboardButton(text="Все пользователи", callback_data="admin_list")],
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
 @dp.message(Command("admin"))
-async def admin(message: Message,state: FSMContext):
-    await bot.send_message(message.chat.id, text="Введите пользователя")
-    await state.set_state(Admin.username)
-
-
-
-@dp.message(Admin.username)
-async def get_username(message: Message, state: FSMContext):
-    if message.from_user.id not in ADMIN_IDS:
+async def admin(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
         await bot.send_message(message.chat.id, text="У вас нет прав доступа")
-    else:
-        try:
-            if await update_info(message.text):
-                await bot.send_message(message.chat.id, text="пользователь обновлён")
-            else:
-                await bot.send_message(message.chat.id, text="такого пользователя нет")
-        except Exception as e:
-            await bot.send_message(message.chat.id, text=f"какая-то ошибка{e}")
+        return
+    await state.clear()
+    await bot.send_message(message.chat.id, text="Панель администратора", reply_markup=admin_keyboard())
+
+
+@dp.callback_query(F.data == "admin_pay_login")
+async def admin_pay_login(call: CallbackQuery, state: FSMContext):
+    if not is_admin(call.from_user.id):
+        await call.answer("Нет прав", show_alert=True)
+        return
+    await state.set_state(Admin.pay_login)
+    await call.message.answer("Введите логин из 8 цифр")
+    await call.answer()
+
+
+@dp.callback_query(F.data == "admin_pay_nick")
+async def admin_pay_nick(call: CallbackQuery, state: FSMContext):
+    if not is_admin(call.from_user.id):
+        await call.answer("Нет прав", show_alert=True)
+        return
+    await state.set_state(Admin.pay_nick)
+    await call.message.answer("Введите ник Telegram")
+    await call.answer()
+
+
+@dp.callback_query(F.data == "admin_delete_nick")
+async def admin_delete_nick(call: CallbackQuery, state: FSMContext):
+    if not is_admin(call.from_user.id):
+        await call.answer("Нет прав", show_alert=True)
+        return
+    await state.set_state(Admin.delete_nick)
+    await call.message.answer("Введите ник Telegram для удаления")
+    await call.answer()
+
+
+@dp.callback_query(F.data == "admin_delete_login")
+async def admin_delete_login(call: CallbackQuery, state: FSMContext):
+    if not is_admin(call.from_user.id):
+        await call.answer("Нет прав", show_alert=True)
+        return
+    await state.set_state(Admin.delete_login)
+    await call.message.answer("Введите логин для удаления")
+    await call.answer()
+
+
+@dp.callback_query(F.data == "admin_list")
+async def admin_list(call: CallbackQuery):
+    if not is_admin(call.from_user.id):
+        await call.answer("Нет прав", show_alert=True)
+        return
+    await call.answer()
+    rows = await list_users()
+    if not rows:
+        await call.message.answer("В базе никого нет")
+        return
+    lines = []
+    for row in rows:
+        lines.append(
+            f"ник: {row['tg_name'] or '—'}\n"
+            f"логин: {row['username']}\n"
+            f"пароль: {row['password_user']}"
+        )
+    text = "\n\n".join(lines)
+    for start in range(0, len(text), 4000):
+        await call.message.answer(text[start:start + 4000])
+
+
+@dp.message(Admin.pay_login)
+async def admin_set_payment_login(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await bot.send_message(message.chat.id, text="У вас нет прав доступа")
+        await state.clear()
+        return
+    login = (message.text or "").strip()
+    try:
+        if await update_info(login):
+            await bot.send_message(message.chat.id, text="Права выданы")
+        else:
+            await bot.send_message(message.chat.id, text="Такого логина нет")
+    except Exception as e:
+        await bot.send_message(message.chat.id, text=f"какая-то ошибка{e}")
+    await state.clear()
+
+
+@dp.message(Admin.pay_nick)
+async def admin_set_payment_nick(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await bot.send_message(message.chat.id, text="У вас нет прав доступа")
+        await state.clear()
+        return
+    try:
+        if await update_payment_by_nick(message.text or ""):
+            await bot.send_message(message.chat.id, text="Права выданы")
+        else:
+            await bot.send_message(message.chat.id, text="Такого ника нет")
+    except Exception as e:
+        await bot.send_message(message.chat.id, text=f"какая-то ошибка{e}")
+    await state.clear()
+
+
+@dp.message(Admin.delete_nick)
+async def admin_remove_user(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await bot.send_message(message.chat.id, text="У вас нет прав доступа")
+        await state.clear()
+        return
+    try:
+        if await delete_user_by_nick(message.text or ""):
+            await bot.send_message(message.chat.id, text="Пользователь удалён")
+        else:
+            await bot.send_message(message.chat.id, text="Такого ника нет")
+    except Exception as e:
+        await bot.send_message(message.chat.id, text=f"какая-то ошибка{e}")
+    await state.clear()
+
+
+@dp.message(Admin.delete_login)
+async def admin_remove_by_login(message: Message, state: FSMContext):
+    if not is_admin(message.from_user.id):
+        await bot.send_message(message.chat.id, text="У вас нет прав доступа")
+        await state.clear()
+        return
+    try:
+        if await delete_user_by_login(message.text or ""):
+            await bot.send_message(message.chat.id, text="Пользователь удалён")
+        else:
+            await bot.send_message(message.chat.id, text="Такого логина нет")
+    except Exception as e:
+        await bot.send_message(message.chat.id, text=f"какая-то ошибка{e}")
     await state.clear()
 
 
@@ -240,8 +370,8 @@ async def solve(call: CallbackQuery):
     else:
         await bot.send_message(call.message.chat.id,text="Начинаю решать...")
         try:
-            await asyncio.to_thread(submit_test,test_id,info_user[0],info_user[1])
-            await bot.send_message(call.message.chat.id, text="тест решён...")
+            solved, total = await asyncio.to_thread(submit_test,test_id,info_user[0],info_user[1])
+            await bot.send_message(call.message.chat.id, text=f"тест решён\n{solved}/{total} заданий")
         except Exception as e:
             logging.error(f"Ошибка при решении теста: {e} у user:{info_user[2]} ")
             await bot.send_message(call.message.chat.id, text="ошибка при решении теста")

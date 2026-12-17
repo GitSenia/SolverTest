@@ -11,6 +11,15 @@ client = OpenAI(
 MODEL = os.getenv("MODEL")
 
 
+def _answer_text(completion) -> str:
+    if not completion.choices:
+        return ""
+    content = completion.choices[0].message.content
+    if not content:
+        return ""
+    return content.strip()
+
+
 def solve_question(question: str, answers: list[str]) -> str:
 
 
@@ -32,7 +41,7 @@ def solve_question(question: str, answers: list[str]) -> str:
         top_p=0.7,
     )
 
-    return completion.choices[0].message.content.strip()
+    return _answer_text(completion)
 
 def solve_question_text(question: str) -> str:
 
@@ -54,7 +63,7 @@ def solve_question_text(question: str) -> str:
     )
 
 
-    return completion.choices[0].message.content.strip()
+    return _answer_text(completion)
 
 
 # def ars(c:str):

@@ -5,28 +5,20 @@ from src.services.Radio_solv import solv_radio
 from src.services.Radio_solv import solv_checkbox
 from src.services.Radio_solv import solv_text
 
-def type_of_batton(soup:BeautifulSoup):
+def type_of_batton(question:BeautifulSoup):
+    """Тип одного задания. question — блок div.que или страница с одним заданием."""
+    answer = question.find("div", class_="answer") or question
+    inputs = answer.find_all("input")
+    typed = [(inp.get("type"), inp.get("name") or "") for inp in inputs]
 
+    if any(inp_type == "checkbox" and "_choice" in name for inp_type, name in typed):
+        return solv_checkbox(question)
+    if any(inp_type == "radio" and name.endswith("_answer") for inp_type, name in typed):
+        return solv_radio(question)
+    if any(inp_type == "text" for inp_type, _name in typed):
+        return solv_text(question)
 
-    if soup.find("input", {"type": "text"}):
-        return solv_text(soup)
-
-    a = soup.find("div", class_="r0")
-    if a is None:
-        logging.debug("данный тип вопросов не поддержтвается")
-        return None
-
-    a_2=a.find_all("input")
-    a_type= []
-    for b in a_2:
-        a_type.append(b.get("type"))
-
-    if 'radio' in a_type:
-        return  solv_radio(soup)
-    if 'checkbox' in a_type:
-        return solv_checkbox(soup)
-    else:
-        logging.debug("пока не продуман такой тип заполнения вопросов")
-        return None
+    logging.debug("данный тип вопросов не поддержтвается")
+    return None
 
 
